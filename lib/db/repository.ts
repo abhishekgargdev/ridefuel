@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { connectToDatabase, isDatabaseConnected } from './mongodb';
 import { User, IUser } from '@/models/User';
 import { Bike, IBike } from '@/models/Bike';
@@ -63,7 +64,7 @@ function getMemoryDb(): MemoryDatabase {
 }
 
 function generateId(): string {
-  return '65432' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36).substring(2, 6);
+  return new mongoose.Types.ObjectId().toString();
 }
 
 export class Repository {
@@ -492,6 +493,10 @@ export class Repository {
             DailyReading.deleteMany({ bikeId: id, userId }),
             Expense.deleteMany({ bikeId: id, userId }),
             MaintenanceRecord.deleteMany({ bikeId: id, userId }),
+            ServiceRecord.deleteMany({ bikeId: id, userId }),
+            BikeCareRecord.deleteMany({ bikeId: id, userId }),
+            BikeCareRule.deleteMany({ bikeId: id, userId }),
+            Notification.deleteMany({ bikeId: id, userId }),
           ]);
           return true;
         }
@@ -508,6 +513,10 @@ export class Repository {
       db.dailyReadings = db.dailyReadings.filter((r) => !(r.bikeId === id && r.userId === userId));
       db.expenses = db.expenses.filter((e) => !(e.bikeId === id && e.userId === userId));
       db.maintenanceRecords = db.maintenanceRecords.filter((m) => !(m.bikeId === id && m.userId === userId));
+      db.serviceRecords = db.serviceRecords.filter((s) => !(s.bikeId === id && s.userId === userId));
+      db.bikeCareRecords = db.bikeCareRecords.filter((c) => !(c.bikeId === id && c.userId === userId));
+      db.bikeCareRules = db.bikeCareRules.filter((r) => !(r.bikeId === id && r.userId === userId));
+      db.notifications = db.notifications.filter((n) => !(n.bikeId === id && n.userId === userId));
       return true;
     }
     return false;
@@ -693,6 +702,13 @@ export class Repository {
         if (data.date) updateData.date = new Date(data.date);
         const doc = await FuelLog.findOneAndUpdate({ _id: id, userId }, { $set: updateData }, { new: true }).lean();
         if (doc) {
+          if (doc.bikeId && doc.odometer) {
+            const currentBike = await Bike.findOne({ _id: doc.bikeId, userId });
+            if (currentBike && doc.odometer > currentBike.currentOdometer) {
+              currentBike.currentOdometer = doc.odometer;
+              await currentBike.save();
+            }
+          }
           return {
             id: doc._id.toString(),
             userId: doc.userId.toString(),
@@ -721,8 +737,15 @@ export class Repository {
     const db = getMemoryDb();
     const idx = db.fuelLogs.findIndex((f) => (f.id === id || f._id === id) && f.userId === userId);
     if (idx !== -1) {
-      db.fuelLogs[idx] = { ...db.fuelLogs[idx], ...data, updatedAt: new Date().toISOString() };
-      return db.fuelLogs[idx];
+      const updated = { ...db.fuelLogs[idx], ...data, updatedAt: new Date().toISOString() };
+      db.fuelLogs[idx] = updated;
+      if (updated.bikeId && updated.odometer) {
+        const bike = db.bikes.find((b) => (b.id === updated.bikeId || b._id === updated.bikeId) && b.userId === userId);
+        if (bike && updated.odometer > bike.currentOdometer) {
+          bike.currentOdometer = updated.odometer;
+        }
+      }
+      return updated;
     }
     return null;
   }
@@ -929,6 +952,8 @@ export class Repository {
           description: e.description,
           notes: e.notes,
           receiptUrl: e.receiptUrl,
+          sourceType: e.sourceType,
+          sourceId: e.sourceId,
           createdAt: e.createdAt?.toISOString(),
           updatedAt: e.updatedAt?.toISOString(),
         }));
@@ -960,6 +985,8 @@ export class Repository {
             description: e.description,
             notes: e.notes,
             receiptUrl: e.receiptUrl,
+            sourceType: e.sourceType,
+            sourceId: e.sourceId,
             createdAt: e.createdAt?.toISOString(),
             updatedAt: e.updatedAt?.toISOString(),
           };
@@ -987,6 +1014,8 @@ export class Repository {
           description: data.description,
           notes: data.notes,
           receiptUrl: data.receiptUrl,
+          sourceType: data.sourceType || 'OTHER',
+          sourceId: data.sourceId,
         });
         return {
           id: doc._id.toString(),
@@ -999,6 +1028,8 @@ export class Repository {
           description: doc.description,
           notes: doc.notes,
           receiptUrl: doc.receiptUrl,
+          sourceType: doc.sourceType,
+          sourceId: doc.sourceId,
         };
       } catch (e) {
         console.warn('MongoDB create expense failed:', e);
@@ -1017,6 +1048,8 @@ export class Repository {
       description: data.description || '',
       notes: data.notes,
       receiptUrl: data.receiptUrl,
+      sourceType: data.sourceType || 'OTHER',
+      sourceId: data.sourceId,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -1043,6 +1076,8 @@ export class Repository {
             description: doc.description,
             notes: doc.notes,
             receiptUrl: doc.receiptUrl,
+            sourceType: doc.sourceType,
+            sourceId: doc.sourceId,
           };
         }
       } catch (e) {
@@ -1163,6 +1198,13 @@ export class Repository {
           notes: data.notes,
           status: data.status || 'completed',
         });
+        if (data.bikeId && data.odometer) {
+          const bike = await Bike.findOne({ _id: data.bikeId, userId });
+          if (bike && data.odometer > bike.currentOdometer) {
+            bike.currentOdometer = data.odometer;
+            await bike.save();
+          }
+        }
         return {
           id: doc._id.toString(),
           userId: doc.userId.toString(),
@@ -1202,6 +1244,12 @@ export class Repository {
       updatedAt: new Date().toISOString(),
     };
     db.maintenanceRecords.unshift(newRecord);
+    if (data.bikeId && data.odometer) {
+      const bike = db.bikes.find((b) => (b.id === data.bikeId || b._id === data.bikeId) && b.userId === userId);
+      if (bike && data.odometer > bike.currentOdometer) {
+        bike.currentOdometer = data.odometer;
+      }
+    }
     return newRecord;
   }
 
@@ -1541,14 +1589,21 @@ export class Repository {
       }
     }
 
-    // Synchronize linked expense
+    // Synchronize linked expense (MongoDB or memory)
     const newCost = data.cost !== undefined ? Number(data.cost) : existing.cost;
     const db = getMemoryDb();
-    const existingExp = db.expenses.find((e) => e.sourceType === 'BIKE_CARE' && e.sourceId === id);
+    let linkedExpenseId = db.expenses.find((e) => e.sourceType === 'BIKE_CARE' && e.sourceId === id)?.id;
+    await connectToDatabase();
+    if (!linkedExpenseId && isDatabaseConnected()) {
+      try {
+        const mongoExp = await Expense.findOne({ userId, sourceType: 'BIKE_CARE', sourceId: id }).lean();
+        if (mongoExp) linkedExpenseId = mongoExp._id.toString();
+      } catch {}
+    }
 
     if (newCost > 0) {
-      if (existingExp) {
-        await this.updateExpense(existingExp.id, userId, {
+      if (linkedExpenseId) {
+        await this.updateExpense(linkedExpenseId, userId, {
           amount: newCost,
           date: data.performedAt || existing.performedAt,
           description: `Bike Care: ${data.category || existing.category} (${data.performedBy || existing.performedBy})`,
@@ -1566,8 +1621,8 @@ export class Repository {
           sourceId: id,
         });
       }
-    } else if (existingExp && newCost === 0) {
-      await this.deleteExpense(existingExp.id, userId);
+    } else if (linkedExpenseId && newCost === 0) {
+      await this.deleteExpense(linkedExpenseId, userId);
     }
 
     await connectToDatabase();
@@ -1797,12 +1852,20 @@ export class Repository {
       }
     }
 
-    // Synchronize expense
+    // Synchronize expense (MongoDB or memory)
     const db = getMemoryDb();
-    const linkedExp = db.expenses.find((e) => e.sourceType === 'SERVICE' && e.sourceId === id);
+    let linkedExpenseId = db.expenses.find((e) => e.sourceType === 'SERVICE' && e.sourceId === id)?.id;
+    await connectToDatabase();
+    if (!linkedExpenseId && isDatabaseConnected()) {
+      try {
+        const mongoExp = await Expense.findOne({ userId, sourceType: 'SERVICE', sourceId: id }).lean();
+        if (mongoExp) linkedExpenseId = mongoExp._id.toString();
+      } catch {}
+    }
+
     if (totalCost > 0) {
-      if (linkedExp) {
-        await this.updateExpense(linkedExp.id, userId, {
+      if (linkedExpenseId) {
+        await this.updateExpense(linkedExpenseId, userId, {
           amount: totalCost,
           date: data.serviceDate || existing.serviceDate,
           description: `Service: ${data.serviceNumber || existing.serviceNumber} - ${data.serviceType || existing.serviceType}`,
@@ -1820,8 +1883,8 @@ export class Repository {
           sourceId: id,
         });
       }
-    } else if (linkedExp && totalCost === 0) {
-      await this.deleteExpense(linkedExp.id, userId);
+    } else if (linkedExpenseId && totalCost === 0) {
+      await this.deleteExpense(linkedExpenseId, userId);
     }
 
     await connectToDatabase();

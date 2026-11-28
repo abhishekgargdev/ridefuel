@@ -15,7 +15,7 @@ import { syncManager } from '@/lib/offline/sync-manager';
 import { OfflineDataCache } from '@/lib/offline/offline-cache';
 
 export default function FuelLogsPage() {
-  const { activeBike, user } = useAuth();
+  const { activeBike, user, refreshUserData } = useAuth();
   const [logs, setLogs] = useState<FuelLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCachedData, setIsCachedData] = useState(false);
@@ -163,7 +163,7 @@ export default function FuelLogsPage() {
           setModalOpen(false);
         }, 1500);
       } else {
-        await fetchLogs();
+        await Promise.all([fetchLogs(), refreshUserData()]);
         setModalOpen(false);
       }
     } catch (err: unknown) {

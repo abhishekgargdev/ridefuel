@@ -20,11 +20,12 @@ export async function GET(req: NextRequest) {
       return errorResponse('Motorcycle not found', 404);
     }
 
-    const [fuelLogs, readings, expenses, maintenance] = await Promise.all([
+    const [fuelLogs, readings, expenses, maintenance, services] = await Promise.all([
       Repository.getFuelLogs(user.userId, bike.id),
       Repository.getDailyReadings(user.userId, bike.id),
       Repository.getExpenses(user.userId, bike.id),
       Repository.getMaintenanceRecords(user.userId, bike.id),
+      Repository.getServiceRecords(user.userId, bike.id),
     ]);
 
     const yearsMap: Record<
@@ -100,6 +101,25 @@ export async function GET(req: NextRequest) {
         yearsMap[y].maintenanceCost += s.amount;
         yearsMap[y].totalCost += s.amount;
       }
+    }
+
+    for (const srv of services) {
+      const y = srv.serviceDate.substring(0, 4);
+      if (!yearsMap[y]) {
+        yearsMap[y] = {
+          year: y,
+          distance: 0,
+          fuelLiters: 0,
+          fuelCost: 0,
+          maintenanceCost: 0,
+          otherExpenses: 0,
+          totalCost: 0,
+          refillCount: 0,
+          costPerKm: null,
+        };
+      }
+      yearsMap[y].maintenanceCost += srv.totalCost || 0;
+      yearsMap[y].totalCost += srv.totalCost || 0;
     }
 
     for (const e of expenses) {

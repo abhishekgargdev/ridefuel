@@ -21,7 +21,7 @@ import { ListSkeleton } from '@/components/ui/page-skeleton';
 import { ServiceRecordModal } from '@/components/services/service-record-modal';
 
 export default function ServiceHistoryPage() {
-  const { activeBike, user } = useAuth();
+  const { activeBike, user, refreshUserData } = useAuth();
   const [serviceRecords, setServiceRecords] = useState<ServiceRecord[]>([]);
   const [maintenanceRecords, setMaintenanceRecords] = useState<MaintenanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -353,7 +353,10 @@ export default function ServiceHistoryPage() {
           setModalOpen(false);
           setEditingService(null);
         }}
-        onSuccess={fetchHistory}
+        onSuccess={() => {
+          fetchHistory();
+          refreshUserData();
+        }}
         editingRecord={editingService}
       />
     </div>

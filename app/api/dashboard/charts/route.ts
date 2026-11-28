@@ -24,11 +24,13 @@ export async function GET(req: NextRequest) {
       return errorResponse('No motorcycle found.', 404);
     }
 
-    let [fuelLogs, readings, expenses, maintenanceRecords] = await Promise.all([
+    let [fuelLogs, readings, expenses, maintenanceRecords, bikeCareRecords, serviceRecords] = await Promise.all([
       Repository.getFuelLogs(user.userId, activeBike.id),
       Repository.getDailyReadings(user.userId, activeBike.id),
       Repository.getExpenses(user.userId, activeBike.id),
       Repository.getMaintenanceRecords(user.userId, activeBike.id),
+      Repository.getBikeCareRecords(user.userId, activeBike.id),
+      Repository.getServiceRecords(user.userId, activeBike.id),
     ]);
 
     // Apply date range filter
@@ -56,6 +58,8 @@ export async function GET(req: NextRequest) {
       readings = readings.filter((r) => r.date >= filterStartDate! && (!filterEndDate || r.date <= filterEndDate));
       expenses = expenses.filter((e) => e.date >= filterStartDate! && (!filterEndDate || e.date <= filterEndDate));
       maintenanceRecords = maintenanceRecords.filter((m) => m.date >= filterStartDate! && (!filterEndDate || m.date <= filterEndDate));
+      bikeCareRecords = bikeCareRecords.filter((c) => c.performedAt >= filterStartDate! && (!filterEndDate || c.performedAt <= filterEndDate));
+      serviceRecords = serviceRecords.filter((s) => s.serviceDate >= filterStartDate! && (!filterEndDate || s.serviceDate <= filterEndDate));
     }
 
     const dashboard = computeDashboardData(
@@ -63,7 +67,9 @@ export async function GET(req: NextRequest) {
       fuelLogs,
       readings,
       expenses,
-      maintenanceRecords
+      maintenanceRecords,
+      bikeCareRecords,
+      serviceRecords
     );
 
     return successResponse({

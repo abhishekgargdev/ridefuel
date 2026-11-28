@@ -29,7 +29,39 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     const body = await req.json();
     const validated = updateFuelLogSchema.parse(body);
 
-    const updated = await Repository.updateFuelLog(id, user.userId, validated);
+    const existing = await Repository.getFuelLogById(id, user.userId);
+    if (!existing) {
+      return errorResponse('Fuel log not found or unauthorized', 404);
+    }
+
+    const nextOdometer = validated.odometer ?? existing.odometer;
+    const nextQty = validated.fuelQuantity ?? existing.fuelQuantity;
+    const nextTotal = validated.totalAmount ?? existing.totalAmount;
+    const nextFullTank = validated.isFullTank ?? existing.isFullTank;
+
+    const logs = await Repository.getFuelLogs(user.userId, existing.bikeId);
+    const earlierLogs = logs.filter((l) => l.id !== id && l.odometer < nextOdometer);
+    let distanceSincePrevious: number | null = null;
+    let estimatedMileage: number | null = null;
+    let costPerKm: number | null = null;
+
+    if (earlierLogs.length > 0) {
+      const lastLog = earlierLogs[0];
+      distanceSincePrevious = nextOdometer - lastLog.odometer;
+      if (nextFullTank && lastLog.isFullTank && distanceSincePrevious > 0 && nextQty > 0) {
+        estimatedMileage = Number((distanceSincePrevious / nextQty).toFixed(2));
+      }
+      if (distanceSincePrevious > 0 && nextTotal > 0) {
+        costPerKm = Number((nextTotal / distanceSincePrevious).toFixed(2));
+      }
+    }
+
+    const updated = await Repository.updateFuelLog(id, user.userId, {
+      ...validated,
+      distanceSincePrevious,
+      estimatedMileage,
+      costPerKm,
+    });
     if (!updated) {
       return errorResponse('Fuel log not found or unauthorized', 404);
     }

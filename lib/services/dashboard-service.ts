@@ -114,7 +114,12 @@ export function computeDashboardData(
   const currentMonthFuelExpenditure = Number(monthlyFuelCost.toFixed(2));
 
   // 8. Health Score & Maintenance Indicators
-  const healthScore = calculateBikeHealth(currentOdometer, bikeCareRecords, serviceRecords);
+  const healthScore = calculateBikeHealth(
+    currentOdometer,
+    bikeCareRecords,
+    serviceRecords,
+    maintenanceRecords
+  );
 
   // 9. Upcoming Care & Overdue tasks
   const upcomingCare: UpcomingCareItem[] = [];
@@ -300,6 +305,12 @@ export function computeDashboardData(
     if (m.status !== 'upcoming' || m.amount > 0) {
       const month = m.date.substring(0, 7);
       maintenanceByMonth[month] = (maintenanceByMonth[month] || 0) + m.amount;
+    }
+  }
+  for (const srv of serviceRecords) {
+    if ((srv.totalCost || 0) > 0) {
+      const month = srv.serviceDate.substring(0, 7);
+      maintenanceByMonth[month] = (maintenanceByMonth[month] || 0) + srv.totalCost;
     }
   }
   const maintenanceExpenses = Object.entries(maintenanceByMonth)

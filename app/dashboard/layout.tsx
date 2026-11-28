@@ -7,8 +7,10 @@ import { MobileFabMenu } from '@/components/dashboard/mobile-fab';
 import { QuickActionModals } from '@/components/dashboard/quick-action-modals';
 import { OfflineIndicator } from '@/components/pwa/offline-indicator';
 import { RequireAuth } from '@/components/auth/require-auth';
+import { useAuth } from '@/lib/auth/context';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { refreshUserData } = useAuth();
   const [activeQuickModal, setActiveQuickModal] = useState<
     'fuel' | 'reading' | 'expense' | 'maintenance' | 'service' | null
   >(null);
@@ -17,6 +19,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const handleActionSuccess = () => {
     setRefreshKey((prev) => prev + 1);
+    refreshUserData();
   };
 
   return (

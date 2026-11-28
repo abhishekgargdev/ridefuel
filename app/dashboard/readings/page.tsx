@@ -13,7 +13,7 @@ import { ListSkeleton } from '@/components/ui/page-skeleton';
 import { EmptyBikeState } from '@/components/dashboard/empty-bike-state';
 
 export default function DailyReadingsPage() {
-  const { activeBike, user } = useAuth();
+  const { activeBike, user, refreshUserData } = useAuth();
   const [readings, setReadings] = useState<DailyReading[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -101,7 +101,7 @@ export default function DailyReadingsPage() {
         throw new Error(data.error || 'Failed to save daily reading');
       }
 
-      await fetchReadings();
+      await Promise.all([fetchReadings(), refreshUserData()]);
       setModalOpen(false);
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : 'Error submitting reading');

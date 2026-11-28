@@ -13,18 +13,19 @@ export async function GET(req: NextRequest) {
     if (bikeId) {
       bike = await Repository.getBikeById(bikeId, user.userId);
     } else {
-      activeBike: bike = await Repository.getActiveBikeByUser(user.userId);
+      bike = await Repository.getActiveBikeByUser(user.userId);
     }
 
     if (!bike) {
       return errorResponse('Motorcycle not found', 404);
     }
 
-    const [fuelLogs, readings, expenses, maintenance] = await Promise.all([
+    const [fuelLogs, readings, expenses, maintenance, services] = await Promise.all([
       Repository.getFuelLogs(user.userId, bike.id),
       Repository.getDailyReadings(user.userId, bike.id),
       Repository.getExpenses(user.userId, bike.id),
       Repository.getMaintenanceRecords(user.userId, bike.id),
+      Repository.getServiceRecords(user.userId, bike.id),
     ]);
 
     // Aggregate monthly report
@@ -84,7 +85,7 @@ export async function GET(req: NextRequest) {
       monthsMap[m].refillCount += 1;
     }
 
-    // 3. Maintenance
+    // 3. Maintenance & Service Records
     for (const s of maintenance) {
       if (s.status === 'completed') {
         const m = s.date.substring(0, 7);
@@ -104,6 +105,25 @@ export async function GET(req: NextRequest) {
         monthsMap[m].maintenanceCost += s.amount;
         monthsMap[m].totalCost += s.amount;
       }
+    }
+
+    for (const srv of services) {
+      const m = srv.serviceDate.substring(0, 7);
+      if (!monthsMap[m]) {
+        monthsMap[m] = {
+          month: m,
+          distance: 0,
+          fuelLiters: 0,
+          fuelCost: 0,
+          maintenanceCost: 0,
+          otherExpenses: 0,
+          totalCost: 0,
+          refillCount: 0,
+          costPerKm: null,
+        };
+      }
+      monthsMap[m].maintenanceCost += srv.totalCost || 0;
+      monthsMap[m].totalCost += srv.totalCost || 0;
     }
 
     // 4. Other Expenses

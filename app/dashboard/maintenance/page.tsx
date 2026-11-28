@@ -25,7 +25,7 @@ import { EmptyBikeState } from '@/components/dashboard/empty-bike-state';
 import { ListSkeleton, StatCardsSkeleton } from '@/components/ui/page-skeleton';
 
 export default function MaintenancePage() {
-  const { activeBike, user } = useAuth();
+  const { activeBike, user, refreshUserData } = useAuth();
   const [records, setRecords] = useState<MaintenanceRecord[]>([]);
   const [serviceRecords, setServiceRecords] = useState<ServiceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -142,7 +142,7 @@ export default function MaintenancePage() {
         throw new Error(data.error || 'Failed to save maintenance record');
       }
 
-      await fetchRecords();
+      await Promise.all([fetchRecords(), refreshUserData()]);
       setModalOpen(false);
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : 'Error submitting maintenance record');
@@ -610,7 +610,10 @@ export default function MaintenancePage() {
           setServiceModalOpen(false);
           setEditingServiceRecord(null);
         }}
-        onSuccess={fetchRecords}
+        onSuccess={() => {
+          fetchRecords();
+          refreshUserData();
+        }}
         editingRecord={editingServiceRecord}
       />
     </div>

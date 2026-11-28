@@ -4,7 +4,14 @@
  * Explicitly labeled as a tracking indicator, not a mechanical safety certification.
  */
 
-import { BikeCareRecord, BikeHealthItem, BikeHealthScore, HealthStatusLevel, ServiceRecord } from '@/types';
+import {
+  BikeCareRecord,
+  BikeHealthItem,
+  BikeHealthScore,
+  HealthStatusLevel,
+  MaintenanceRecord,
+  ServiceRecord,
+} from '@/types';
 import { getDaysRemaining, getKmRemaining } from './bike-care-calculator';
 
 export const HEALTH_CATEGORIES = [
@@ -22,7 +29,8 @@ export const HEALTH_CATEGORIES = [
 export function calculateBikeHealth(
   currentOdometer: number,
   careRecords: BikeCareRecord[],
-  serviceRecords: ServiceRecord[]
+  serviceRecords: ServiceRecord[],
+  maintenanceRecords: MaintenanceRecord[] = []
 ): BikeHealthScore {
   const items: BikeHealthItem[] = HEALTH_CATEGORIES.map((catName) => {
     // Find latest completed bike care record for this category
@@ -30,10 +38,21 @@ export function calculateBikeHealth(
       .filter((r) => r.category.toLowerCase().includes(catName.toLowerCase()) || (catName === 'Tyres' && r.category.toLowerCase().includes('tyre')))
       .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime())[0];
 
-    // Check service records for General Service or engine oil
+    // Check service records for General Service or matching items
     const relevantService = serviceRecords
-      .filter((s) => catName === 'General Service' || s.items.some((i) => i.itemName.toLowerCase().includes(catName.toLowerCase())))
+      .filter((s) => catName === 'General Service' || s.items.some((i) => (i.description || i.itemName).toLowerCase().includes(catName.toLowerCase())))
       .sort((a, b) => new Date(b.serviceDate).getTime() - new Date(a.serviceDate).getTime())[0];
+
+    // Check maintenance records for matching serviceType
+    const relevantMaintenance = maintenanceRecords
+      .filter(
+        (m) =>
+          m.status === 'completed' &&
+          (m.serviceType.toLowerCase().includes(catName.toLowerCase()) ||
+            (catName === 'Tyres' && m.serviceType.toLowerCase().includes('tyre')) ||
+            (catName === 'Brake Inspection' && m.serviceType.toLowerCase().includes('brake')))
+      )
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 
     let lastDoneDate: string | undefined;
     let lastDoneOdometer: number | undefined;
@@ -50,6 +69,11 @@ export function calculateBikeHealth(
       lastDoneOdometer = relevantService.odometer;
       nextDueDate = relevantService.nextServiceDate;
       nextDueOdometer = relevantService.nextServiceOdometer;
+    } else if (relevantMaintenance) {
+      lastDoneDate = relevantMaintenance.date;
+      lastDoneOdometer = relevantMaintenance.odometer;
+      nextDueDate = relevantMaintenance.nextDueDate;
+      nextDueOdometer = relevantMaintenance.nextDueOdometer;
     }
 
     if (!lastDoneDate && !lastDoneOdometer) {
