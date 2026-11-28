@@ -10,7 +10,7 @@ import { RequireAuth } from '@/components/auth/require-auth';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [activeQuickModal, setActiveQuickModal] = useState<
-    'fuel' | 'reading' | 'expense' | 'maintenance' | null
+    'fuel' | 'reading' | 'expense' | 'maintenance' | 'service' | null
   >(null);
   const [fabOpen, setFabOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
