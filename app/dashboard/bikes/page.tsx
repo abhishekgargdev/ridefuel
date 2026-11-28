@@ -9,12 +9,15 @@ import { Input, Label } from '@/components/ui/input';
 import { useAuth } from '@/lib/auth/context';
 import { PageSkeleton } from '@/components/ui/page-skeleton';
 import type { Bike } from '@/types';
+import { BikePresetSelector } from '@/components/bikes/bike-preset-selector';
+import type { BikePreset } from '@/lib/bike-catalog';
 import { Bike as BikeIcon, Plus, Check, Edit2, Trash2, Fuel, Gauge, AlertCircle } from 'lucide-react';
 
 export default function BikesPage() {
   const { bikes, activeBike, switchActiveBike, refreshUserData, user, loading: authLoading } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBike, setEditingBike] = useState<Bike | null>(null);
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +39,7 @@ export default function BikesPage() {
 
   const openAddModal = () => {
     setEditingBike(null);
+    setSelectedPresetId(null);
     setFormData({
       name: '',
       manufacturer: '',
@@ -55,8 +59,41 @@ export default function BikesPage() {
     setModalOpen(true);
   };
 
+  const handleSelectPreset = (preset: BikePreset) => {
+    setSelectedPresetId(preset.id);
+    setFormData((prev) => ({
+      ...prev,
+      name: preset.name,
+      manufacturer: preset.manufacturer,
+      model: preset.model,
+      variant: preset.variant || '',
+      year: preset.year,
+      tankCapacity: preset.tankCapacity,
+      reserveCapacity: preset.reserveCapacity ?? '',
+      expectedMileage: preset.expectedMileage,
+      notes: preset.notes || '',
+    }));
+  };
+
+  const handleClearPreset = () => {
+    setSelectedPresetId(null);
+    setFormData((prev) => ({
+      ...prev,
+      name: '',
+      manufacturer: '',
+      model: '',
+      variant: '',
+      year: '',
+      tankCapacity: '',
+      reserveCapacity: '',
+      expectedMileage: '',
+      notes: '',
+    }));
+  };
+
   const openEditModal = (bike: Bike) => {
     setEditingBike(bike);
+    setSelectedPresetId(null);
     setFormData({
       name: bike.name,
       manufacturer: bike.manufacturer,
@@ -277,6 +314,14 @@ export default function BikesPage() {
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
+          )}
+
+          {!editingBike && (
+            <BikePresetSelector
+              selectedPresetId={selectedPresetId}
+              onSelect={handleSelectPreset}
+              onClear={handleClearPreset}
+            />
           )}
 
           <div className="grid grid-cols-2 gap-3">

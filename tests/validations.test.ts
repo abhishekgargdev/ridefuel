@@ -2,6 +2,7 @@ import { fuelLogSchema } from '../lib/validations/fuel';
 import { dailyReadingSchema } from '../lib/validations/reading';
 import { bikeSchema } from '../lib/validations/bike';
 import { expenseSchema } from '../lib/validations/expense';
+import { BIKE_CATALOG, filterBikePresets, findBikePresetById } from '../lib/bike-catalog';
 
 function runValidationTests() {
   console.log('--- Starting Zod Validations Unit Tests ---');
@@ -78,6 +79,26 @@ function runValidationTests() {
   const invExpense = { ...validExpense, category: 'InvalidCategory' };
   const invExpRes = expenseSchema.safeParse(invExpense);
   assert(invExpRes.success === false, 'Invalid category fails validation');
+
+  // TEST 5: Bike JSON catalog integrity & schema validation
+  assert(BIKE_CATALOG.length > 0, 'Bike JSON catalog contains presets');
+  const uniqueIds = new Set(BIKE_CATALOG.map((b) => b.id));
+  assert(uniqueIds.size === BIKE_CATALOG.length, 'Bike catalog preset IDs are unique');
+
+  const invalidCatalogEntries = BIKE_CATALOG.filter((preset) => {
+    const parsed = bikeSchema.safeParse({
+      ...preset,
+      initialOdometer: 0,
+      currentOdometer: 0,
+    });
+    return !parsed.success;
+  });
+  assert(invalidCatalogEntries.length === 0, 'All bike catalog JSON entries satisfy bikeSchema');
+
+  const classicPreset = findBikePresetById('royal-enfield-classic-350');
+  assert(classicPreset?.manufacturer === 'Royal Enfield', 'findBikePresetById resolves Classic 350');
+  const filteredClassic = filterBikePresets('classic 350');
+  assert(filteredClassic.some((b) => b.id === 'royal-enfield-classic-350'), 'filterBikePresets matches by name');
 
   console.log(`\nValidation Tests Completed: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {
