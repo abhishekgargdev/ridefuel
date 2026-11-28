@@ -7,8 +7,9 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { useAuth } from '@/lib/auth/context';
-import type { MaintenanceRecord, MaintenanceServiceType } from '@/types';
+import type { MaintenanceRecord, MaintenanceServiceType, ServiceRecord } from '@/types';
 import { maintenanceServiceTypes } from '@/lib/validations/maintenance';
+import { ServiceRecordModal } from '@/components/services/service-record-modal';
 import {
   Wrench,
   Plus,
@@ -26,9 +27,12 @@ import { ListSkeleton, StatCardsSkeleton } from '@/components/ui/page-skeleton';
 export default function MaintenancePage() {
   const { activeBike, user } = useAuth();
   const [records, setRecords] = useState<MaintenanceRecord[]>([]);
+  const [serviceRecords, setServiceRecords] = useState<ServiceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<MaintenanceRecord | null>(null);
+  const [editingServiceRecord, setEditingServiceRecord] = useState<ServiceRecord | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const currency = user?.currency || '₹';
@@ -54,10 +58,16 @@ export default function MaintenancePage() {
     }
     setLoading(true);
     try {
-      const res = await fetch(`/api/maintenance?bikeId=${activeBike.id}`);
-      const json = await res.json();
-      if (json.success) {
-        setRecords(json.data || []);
+      const [maintRes, srvRes] = await Promise.all([
+        fetch(`/api/maintenance?bikeId=${activeBike.id}`),
+        fetch(`/api/services?bikeId=${activeBike.id}`),
+      ]);
+      const [maintJson, srvJson] = await Promise.all([maintRes.json(), srvRes.json()]);
+      if (maintJson.success) {
+        setRecords(maintJson.data || []);
+      }
+      if (srvJson.success) {
+        setServiceRecords(srvJson.data || []);
       }
     } catch (e) {
       console.warn(e);
@@ -151,6 +161,18 @@ export default function MaintenancePage() {
     }
   };
 
+  const handleDeleteService = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this service record?')) return;
+    try {
+      const res = await fetch(`/api/services/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        await fetchRecords();
+      }
+    } catch {
+      alert('Failed to delete service record');
+    }
+  };
+
   // Group into upcoming, overdue, and completed
   const now = new Date();
   const todayStr = now.toISOString().split('T')[0];
@@ -169,7 +191,9 @@ export default function MaintenancePage() {
   );
 
   const completedList = records.filter((r) => r.status === 'completed');
-  const totalMaintenanceCost = completedList.reduce((acc, r) => acc + r.amount, 0);
+  const totalMaintenanceCost =
+    completedList.reduce((acc, r) => acc + r.amount, 0) +
+    serviceRecords.reduce((acc, s) => acc + (s.totalCost || 0), 0);
 
   if (!activeBike) {
     return <EmptyBikeState />;
@@ -197,9 +221,20 @@ export default function MaintenancePage() {
             Monitor upcoming service schedules, chain lubing routines, and historical maintenance for {activeBike?.name}
           </p>
         </div>
-        <Button onClick={openAddModal} variant="primary">
-          <Plus className="w-4 h-4 mr-2" /> Log Maintenance Event
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => {
+              setEditingServiceRecord(null);
+              setServiceModalOpen(true);
+            }}
+            variant="primary"
+          >
+            <Plus className="w-4 h-4 mr-2" /> Add Multi-Item Service
+          </Button>
+          <Button onClick={openAddModal} variant="outline">
+            <Plus className="w-4 h-4 mr-2" /> Log Single Event
+          </Button>
+        </div>
       </div>
 
       {/* Overview Cards */}
@@ -224,7 +259,9 @@ export default function MaintenancePage() {
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
             Completed Services
           </span>
-          <span className="text-2xl font-black text-emerald-400">{completedList.length}</span>
+          <span className="text-2xl font-black text-emerald-400">
+            {completedList.length + serviceRecords.length}
+          </span>
           <span className="text-[11px] text-slate-400 block mt-1">Lifetime service jobs</span>
         </Card>
 
@@ -284,22 +321,117 @@ export default function MaintenancePage() {
         </div>
       )}
 
+      {/* Multi-Item Service Records */}
+      {serviceRecords.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+            <Wrench className="w-4 h-4" /> Detailed Multi-Item Services ({serviceRecords.length})
+          </h2>
+          {serviceRecords.map((srv) => (
+            <Card key={srv.id} className="hover:border-slate-700 transition space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant="amber">{srv.serviceNumber}</Badge>
+                    <span className="font-bold text-base text-slate-100">{srv.serviceType}</span>
+                    <span className="text-xs text-slate-400">
+                      @ {srv.odometer.toLocaleString()} {distanceUnit}
+                    </span>
+                    {srv.serviceCenter && <Badge variant="outline">{srv.serviceCenter}</Badge>}
+                  </div>
+                  <p className="text-xs text-slate-300">{srv.description}</p>
+                  <div className="flex items-center gap-3 text-xs text-slate-400">
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-slate-500" /> {srv.serviceDate}
+                    </span>
+                    {srv.nextServiceOdometer && (
+                      <span className="text-amber-400 font-medium">
+                        Next due @ {srv.nextServiceOdometer.toLocaleString()} {distanceUnit}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="text-lg font-black text-slate-100">
+                    {currency}{(srv.totalCost || 0).toLocaleString()}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => {
+                        setEditingServiceRecord(srv);
+                        setServiceModalOpen(true);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
+                      title="Edit Service"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteService(srv.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
+                      title="Delete Service"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {srv.items && srv.items.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800/70">
+                  {srv.items.map((item, idx) => (
+                    <span
+                      key={item.id || `${srv.id}-pill-${idx}`}
+                      className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300"
+                    >
+                      <span className="font-semibold text-slate-200">{item.itemName}</span>
+                      {(item.totalPrice || 0) > 0 && (
+                        <span className="text-amber-400 font-mono">
+                          {currency}{item.totalPrice.toLocaleString()}
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </Card>
+          ))}
+        </div>
+      )}
+
       {/* Maintenance History Log */}
       <div className="space-y-3">
         <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Historical Maintenance Log
         </h2>
 
-        {records.length === 0 ? (
+        {records.length === 0 && serviceRecords.length === 0 ? (
           <Card className="text-center py-12">
             <Wrench className="w-10 h-10 mx-auto text-slate-600 mb-2" />
             <p className="font-semibold text-slate-200">No Maintenance Records</p>
             <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-4">
-              Track oil changes, chain adjustments, and scheduled service appointments.
+              Track oil changes, chain adjustments, and multi-item scheduled service appointments.
             </p>
-            <Button onClick={openAddModal} variant="primary" size="sm">
-              <Plus className="w-4 h-4 mr-1" /> Log First Service
-            </Button>
+            <div className="flex items-center justify-center gap-2">
+              <Button
+                onClick={() => {
+                  setEditingServiceRecord(null);
+                  setServiceModalOpen(true);
+                }}
+                variant="primary"
+                size="sm"
+              >
+                <Plus className="w-4 h-4 mr-1" /> Add Multi-Item Service
+              </Button>
+              <Button onClick={openAddModal} variant="outline" size="sm">
+                <Plus className="w-4 h-4 mr-1" /> Log Single Event
+              </Button>
+            </div>
+          </Card>
+        ) : records.length === 0 ? (
+          <Card className="text-center py-6 text-xs text-slate-400">
+            No single-item maintenance events logged. Use &ldquo;Log Single Event&rdquo; above if you want to add one.
           </Card>
         ) : (
           records.map((rec) => (
@@ -471,6 +603,16 @@ export default function MaintenancePage() {
           </div>
         </form>
       </Dialog>
+
+      <ServiceRecordModal
+        open={serviceModalOpen}
+        onClose={() => {
+          setServiceModalOpen(false);
+          setEditingServiceRecord(null);
+        }}
+        onSuccess={fetchRecords}
+        editingRecord={editingServiceRecord}
+      />
     </div>
   );
 }

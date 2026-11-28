@@ -9,6 +9,7 @@ import { Fuel, Gauge, DollarSign, Wrench, AlertCircle, CheckCircle2, Database } 
 import { expenseCategories } from '@/lib/validations/expense';
 import { maintenanceServiceTypes } from '@/lib/validations/maintenance';
 import { syncManager } from '@/lib/offline/sync-manager';
+import { ServiceRecordModal } from '@/components/services/service-record-modal';
 
 interface QuickActionModalsProps {
   activeModal: 'fuel' | 'reading' | 'expense' | 'maintenance' | 'bike_wash' | 'chain_lube' | 'service' | null;
@@ -621,22 +622,18 @@ export function QuickActionModals({ activeModal, onClose, onSuccess }: QuickActi
         </form>
       </Dialog>
 
-      {/* 4. ADD MAINTENANCE / CHAIN LUBE / SERVICE MODAL */}
+      {/* 4. ADD MAINTENANCE / CHAIN LUBE MODAL */}
       <Dialog
-        open={activeModal === 'maintenance' || activeModal === 'chain_lube' || activeModal === 'service'}
+        open={activeModal === 'maintenance' || activeModal === 'chain_lube'}
         onOpenChange={(open) => !open && onClose()}
         title={
           activeModal === 'chain_lube'
             ? 'Record Chain Lubrication'
-            : activeModal === 'service'
-            ? 'Record Motorcycle Service'
             : 'Add Maintenance Record'
         }
         description={
           activeModal === 'chain_lube'
             ? 'Track chain degreasing, cleaning, and lubrication interval'
-            : activeModal === 'service'
-            ? 'Record periodic general service or oil & filter maintenance'
             : 'Track engine oil, chain maintenance, brake services'
         }
       >
@@ -744,6 +741,13 @@ export function QuickActionModals({ activeModal, onClose, onSuccess }: QuickActi
           </div>
         </form>
       </Dialog>
+
+      {/* 5. MULTI-ITEM SERVICE RECORD MODAL */}
+      <ServiceRecordModal
+        open={activeModal === 'service'}
+        onClose={onClose}
+        onSuccess={onSuccess}
+      />
     </>
   );
 }

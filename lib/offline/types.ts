@@ -3,7 +3,7 @@
  * RideFuel Progressive Web App
  */
 
-export type OfflineEntityType = 'fuel' | 'reading' | 'expense' | 'maintenance' | 'bike';
+export type OfflineEntityType = 'fuel' | 'reading' | 'expense' | 'maintenance' | 'service' | 'bike';
 export type OfflineActionType = 'create' | 'update' | 'delete';
 export type OfflineItemStatus = 'pending' | 'syncing' | 'failed' | 'synced';
 
