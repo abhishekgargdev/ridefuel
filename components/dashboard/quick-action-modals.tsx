@@ -10,6 +10,46 @@ import { expenseCategories } from '@/lib/validations/expense';
 import { maintenanceServiceTypes } from '@/lib/validations/maintenance';
 import { syncManager } from '@/lib/offline/sync-manager';
 import { ServiceRecordModal } from '@/components/services/service-record-modal';
+import { JsonAutofillPanel, type JsonAutofillResult } from '@/components/ui/json-autofill-panel';
+
+const SAMPLE_FUEL_JSON = {
+  date: '2026-11-28',
+  time: '09:30',
+  odometer: 12650,
+  fuelQuantity: 10.2,
+  pricePerLiter: 96.72,
+  totalAmount: 986.54,
+  isFullTank: true,
+  fuelStation: 'Indian Oil - Highway Pump',
+  paymentMethod: 'UPI',
+  notes: 'Full tank refill before weekend ride',
+};
+
+const SAMPLE_READING_JSON = {
+  date: '2026-11-28',
+  odometer: 12690,
+  notes: 'Daily office commute',
+  allowCorrection: false,
+};
+
+const SAMPLE_EXPENSE_JSON = {
+  category: 'Accessories',
+  amount: 1450,
+  date: '2026-11-28',
+  odometer: 12650,
+  description: 'Fork gaiters & mobile mount',
+  notes: 'Purchased from accessories store',
+};
+
+const SAMPLE_MAINTENANCE_JSON = {
+  serviceType: 'Chain lubrication',
+  amount: 350,
+  date: '2026-11-28',
+  odometer: 12650,
+  description: 'Motul C1 clean & C2 chain lube',
+  workshop: 'Home Garage DIY',
+  nextDueOdometer: 13150,
+};
 
 interface QuickActionModalsProps {
   activeModal: 'fuel' | 'reading' | 'expense' | 'maintenance' | 'bike_wash' | 'chain_lube' | 'service' | null;
@@ -290,6 +330,91 @@ export function QuickActionModals({ activeModal, onClose, onSuccess }: QuickActi
     }
   }, [activeModal, activeBike]);
 
+  const applyFuelJson = (parsed: unknown): JsonAutofillResult => {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, message: 'Fuel JSON must be a single JSON object.' };
+    }
+    const obj = parsed as Record<string, unknown>;
+    setFuelData((prev) => {
+      const qty = obj.fuelQuantity !== undefined ? Number(obj.fuelQuantity) || 0 : prev.fuelQuantity;
+      const price = obj.pricePerLiter !== undefined ? Number(obj.pricePerLiter) || 0 : prev.pricePerLiter;
+      const total =
+        obj.totalAmount !== undefined
+          ? Number(obj.totalAmount) || 0
+          : Number((qty * price).toFixed(2));
+      return {
+        ...prev,
+        date: typeof obj.date === 'string' ? obj.date : prev.date,
+        time: typeof obj.time === 'string' ? obj.time : prev.time,
+        odometer: obj.odometer !== undefined ? Number(obj.odometer) || 0 : prev.odometer,
+        fuelQuantity: qty,
+        pricePerLiter: price,
+        totalAmount: total,
+        isFullTank: typeof obj.isFullTank === 'boolean' ? obj.isFullTank : prev.isFullTank,
+        fuelStation: typeof obj.fuelStation === 'string' ? obj.fuelStation : prev.fuelStation,
+        location: typeof obj.location === 'string' ? obj.location : prev.location,
+        paymentMethod: typeof obj.paymentMethod === 'string' ? obj.paymentMethod : prev.paymentMethod,
+        notes: typeof obj.notes === 'string' ? obj.notes : prev.notes,
+      };
+    });
+    return { ok: true, message: 'Fuel refill fields auto-filled from JSON.' };
+  };
+
+  const applyReadingJson = (parsed: unknown): JsonAutofillResult => {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, message: 'Reading JSON must be a single JSON object.' };
+    }
+    const obj = parsed as Record<string, unknown>;
+    setReadingData((prev) => ({
+      ...prev,
+      date: typeof obj.date === 'string' ? obj.date : prev.date,
+      odometer: obj.odometer !== undefined ? Number(obj.odometer) || 0 : prev.odometer,
+      notes: typeof obj.notes === 'string' ? obj.notes : prev.notes,
+      allowCorrection:
+        typeof obj.allowCorrection === 'boolean' ? obj.allowCorrection : prev.allowCorrection,
+    }));
+    return { ok: true, message: 'Reading fields auto-filled from JSON.' };
+  };
+
+  const applyExpenseJson = (parsed: unknown): JsonAutofillResult => {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, message: 'Expense JSON must be a single JSON object.' };
+    }
+    const obj = parsed as Record<string, unknown>;
+    setExpenseData((prev) => ({
+      ...prev,
+      category: typeof obj.category === 'string' ? obj.category : prev.category,
+      amount: obj.amount !== undefined ? Number(obj.amount) || 0 : prev.amount,
+      date: typeof obj.date === 'string' ? obj.date : prev.date,
+      odometer: obj.odometer !== undefined ? Number(obj.odometer) || 0 : prev.odometer,
+      description: typeof obj.description === 'string' ? obj.description : prev.description,
+      notes: typeof obj.notes === 'string' ? obj.notes : prev.notes,
+    }));
+    return { ok: true, message: 'Expense fields auto-filled from JSON.' };
+  };
+
+  const applyMaintenanceJson = (parsed: unknown): JsonAutofillResult => {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, message: 'Maintenance JSON must be a single JSON object.' };
+    }
+    const obj = parsed as Record<string, unknown>;
+    setMaintenanceData((prev) => ({
+      ...prev,
+      serviceType: typeof obj.serviceType === 'string' ? obj.serviceType : prev.serviceType,
+      amount: obj.amount !== undefined ? Number(obj.amount) || 0 : prev.amount,
+      date: typeof obj.date === 'string' ? obj.date : prev.date,
+      odometer: obj.odometer !== undefined ? Number(obj.odometer) || 0 : prev.odometer,
+      description: typeof obj.description === 'string' ? obj.description : prev.description,
+      workshop: typeof obj.workshop === 'string' ? obj.workshop : prev.workshop,
+      nextDueOdometer:
+        obj.nextDueOdometer !== undefined
+          ? Number(obj.nextDueOdometer) || 0
+          : prev.nextDueOdometer,
+      notes: typeof obj.notes === 'string' ? obj.notes : prev.notes,
+    }));
+    return { ok: true, message: 'Maintenance fields auto-filled from JSON.' };
+  };
+
   return (
     <>
       {/* 1. ADD FUEL MODAL */}
@@ -313,6 +438,14 @@ export function QuickActionModals({ activeModal, onClose, onSuccess }: QuickActi
               <span>{offlineNotice}</span>
             </div>
           )}
+
+          <JsonAutofillPanel
+            title="JSON Auto-Fill (Fuel)"
+            description="Paste or upload fuel log JSON, or copy/download sample"
+            sampleData={SAMPLE_FUEL_JSON}
+            sampleFilename="fuel-log-sample.json"
+            onApply={applyFuelJson}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -463,6 +596,14 @@ export function QuickActionModals({ activeModal, onClose, onSuccess }: QuickActi
             </div>
           )}
 
+          <JsonAutofillPanel
+            title="JSON Auto-Fill (Reading)"
+            description="Paste or upload odometer reading JSON, or copy/download sample"
+            sampleData={SAMPLE_READING_JSON}
+            sampleFilename="daily-reading-sample.json"
+            onApply={applyReadingJson}
+          />
+
           <div>
             <Label required>Date</Label>
             <Input
@@ -544,6 +685,14 @@ export function QuickActionModals({ activeModal, onClose, onSuccess }: QuickActi
               <span>{offlineNotice}</span>
             </div>
           )}
+
+          <JsonAutofillPanel
+            title="JSON Auto-Fill (Expense)"
+            description="Paste or upload expense JSON, or copy/download sample"
+            sampleData={SAMPLE_EXPENSE_JSON}
+            sampleFilename="expense-sample.json"
+            onApply={applyExpenseJson}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -651,6 +800,14 @@ export function QuickActionModals({ activeModal, onClose, onSuccess }: QuickActi
               <span>{offlineNotice}</span>
             </div>
           )}
+
+          <JsonAutofillPanel
+            title="JSON Auto-Fill (Maintenance)"
+            description="Paste or upload maintenance JSON, or copy/download sample"
+            sampleData={SAMPLE_MAINTENANCE_JSON}
+            sampleFilename="maintenance-sample.json"
+            onApply={applyMaintenanceJson}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>

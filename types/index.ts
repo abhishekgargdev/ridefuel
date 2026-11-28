@@ -147,9 +147,17 @@ export interface BikeCareRule {
 
 export interface ServiceItem {
   id?: string;
+  code?: string;
   itemName: string;
+  description?: string;
   quantity: number;
   unitPrice: number;
+  discountAmount?: number;
+  cgstSgstRate?: number;
+  cgst?: number;
+  sgst?: number;
+  igst?: number;
+  customerAmount?: number;
   totalPrice: number;
   notes?: string;
 }

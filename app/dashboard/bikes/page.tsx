@@ -11,7 +11,22 @@ import { PageSkeleton } from '@/components/ui/page-skeleton';
 import type { Bike } from '@/types';
 import { BikePresetSelector } from '@/components/bikes/bike-preset-selector';
 import type { BikePreset } from '@/lib/bike-catalog';
+import { JsonAutofillPanel, type JsonAutofillResult } from '@/components/ui/json-autofill-panel';
 import { Bike as BikeIcon, Plus, Check, Edit2, Trash2, Fuel, Gauge, AlertCircle } from 'lucide-react';
+
+const SAMPLE_BIKE_JSON = {
+  name: 'Royal Enfield Classic 350',
+  manufacturer: 'Royal Enfield',
+  model: 'Classic 350',
+  variant: 'Dark Stealth Black (J-Series)',
+  year: 2024,
+  registrationNumber: 'DL 01 AB 3500',
+  currentOdometer: 12430,
+  tankCapacity: 13,
+  reserveCapacity: 2.6,
+  expectedMileage: 35,
+  notes: '349cc air-oil cooled single-cylinder, dual-channel ABS',
+};
 
 export default function BikesPage() {
   const { bikes, activeBike, switchActiveBike, refreshUserData, user, loading: authLoading } = useAuth();
@@ -89,6 +104,46 @@ export default function BikesPage() {
       expectedMileage: '',
       notes: '',
     }));
+  };
+
+  const handleApplyBikeJson = (parsed: unknown): JsonAutofillResult => {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, message: 'Bike JSON must be a single JSON object.' };
+    }
+    const obj = parsed as Record<string, unknown>;
+    setSelectedPresetId(null);
+    setFormData((prev) => ({
+      ...prev,
+      name: typeof obj.name === 'string' ? obj.name : prev.name,
+      manufacturer: typeof obj.manufacturer === 'string' ? obj.manufacturer : prev.manufacturer,
+      model: typeof obj.model === 'string' ? obj.model : prev.model,
+      variant: typeof obj.variant === 'string' ? obj.variant : prev.variant,
+      year: obj.year !== undefined ? Number(obj.year) || prev.year : prev.year,
+      registrationNumber:
+        typeof obj.registrationNumber === 'string'
+          ? obj.registrationNumber
+          : prev.registrationNumber,
+      initialOdometer:
+        obj.initialOdometer !== undefined
+          ? Number(obj.initialOdometer) || 0
+          : prev.initialOdometer,
+      currentOdometer:
+        obj.currentOdometer !== undefined
+          ? Number(obj.currentOdometer) || 0
+          : prev.currentOdometer,
+      tankCapacity:
+        obj.tankCapacity !== undefined ? Number(obj.tankCapacity) || prev.tankCapacity : prev.tankCapacity,
+      reserveCapacity:
+        obj.reserveCapacity !== undefined
+          ? Number(obj.reserveCapacity)
+          : prev.reserveCapacity,
+      expectedMileage:
+        obj.expectedMileage !== undefined
+          ? Number(obj.expectedMileage) || prev.expectedMileage
+          : prev.expectedMileage,
+      notes: typeof obj.notes === 'string' ? obj.notes : prev.notes,
+    }));
+    return { ok: true, message: 'Motorcycle fields auto-filled from JSON. Review and submit!' };
   };
 
   const openEditModal = (bike: Bike) => {
@@ -317,11 +372,20 @@ export default function BikesPage() {
           )}
 
           {!editingBike && (
-            <BikePresetSelector
-              selectedPresetId={selectedPresetId}
-              onSelect={handleSelectPreset}
-              onClear={handleClearPreset}
-            />
+            <>
+              <BikePresetSelector
+                selectedPresetId={selectedPresetId}
+                onSelect={handleSelectPreset}
+                onClear={handleClearPreset}
+              />
+              <JsonAutofillPanel
+                title="Or Auto-Fill Bike from JSON"
+                description="Paste or upload bike JSON data, or copy/download the sample"
+                sampleData={SAMPLE_BIKE_JSON}
+                sampleFilename="bike-sample.json"
+                onApply={handleApplyBikeJson}
+              />
+            </>
           )}
 
           <div className="grid grid-cols-2 gap-3">

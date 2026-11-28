@@ -1,9 +1,17 @@
 import mongoose, { Schema, Model } from 'mongoose';
 
 export interface IServiceItem {
+  code?: string;
   itemName: string;
+  description?: string;
   quantity: number;
   unitPrice: number;
+  discountAmount?: number;
+  cgstSgstRate?: number;
+  cgst?: number;
+  sgst?: number;
+  igst?: number;
+  customerAmount?: number;
   totalPrice: number;
   notes?: string;
 }
@@ -30,9 +38,17 @@ export interface IServiceRecord {
 }
 
 const ServiceItemSchema = new Schema<IServiceItem>({
+  code: { type: String, trim: true },
   itemName: { type: String, required: true, trim: true },
+  description: { type: String, trim: true },
   quantity: { type: Number, required: true, default: 1 },
   unitPrice: { type: Number, required: true, default: 0 },
+  discountAmount: { type: Number, default: 0 },
+  cgstSgstRate: { type: Number, default: 0 },
+  cgst: { type: Number, default: 0 },
+  sgst: { type: Number, default: 0 },
+  igst: { type: Number, default: 0 },
+  customerAmount: { type: Number },
   totalPrice: { type: Number, required: true, default: 0 },
   notes: { type: String },
 });

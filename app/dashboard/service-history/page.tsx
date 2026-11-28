@@ -213,28 +213,68 @@ export default function ServiceHistoryPage() {
                       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         Work Performed &amp; Parts Replaced
                       </div>
-                      <div className="divide-y divide-slate-800/70">
-                        {srv.items.map((item, idx) => (
-                          <div
-                            key={item.id || `${srv.id}-item-${idx}`}
-                            className="py-1.5 flex items-center justify-between gap-3 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <span className="font-semibold text-slate-200">{item.itemName}</span>
-                              {item.notes && (
-                                <span className="text-slate-400 ml-2 text-[11px]">· {item.notes}</span>
-                              )}
-                            </div>
-                            <div className="shrink-0 font-mono text-slate-300 text-[11px]">
-                              {item.quantity !== 1 && (
-                                <span className="text-slate-400 mr-2">×{item.quantity}</span>
-                              )}
-                              <span className="font-semibold text-amber-300">
-                                {currency}{(item.totalPrice || 0).toLocaleString()}
-                              </span>
-                            </div>
-                          </div>
-                        ))}
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-[11px] border-collapse">
+                          <thead>
+                            <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                              <th className="py-1.5 pr-2 font-bold">Code</th>
+                              <th className="py-1.5 pr-2 font-bold">Description</th>
+                              <th className="py-1.5 px-2 font-bold text-right">Qty</th>
+                              <th className="py-1.5 px-2 font-bold text-right">Price</th>
+                              <th className="py-1.5 px-2 font-bold text-right">Disc</th>
+                              <th className="py-1.5 px-2 font-bold text-right">CGST/SGST</th>
+                              <th className="py-1.5 px-2 font-bold text-right">CGST</th>
+                              <th className="py-1.5 px-2 font-bold text-right">SGST</th>
+                              <th className="py-1.5 px-2 font-bold text-right">IGST</th>
+                              <th className="py-1.5 px-2 font-bold text-right">Cust Amt</th>
+                              <th className="py-1.5 pl-2 font-bold text-right">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800/60">
+                            {srv.items.map((item, idx) => (
+                              <tr key={item.id || `${srv.id}-item-${idx}`}>
+                                <td className="py-1.5 pr-2 font-mono text-slate-400 whitespace-nowrap">
+                                  {item.code || '—'}
+                                </td>
+                                <td className="py-1.5 pr-2 min-w-[160px]">
+                                  <div className="font-semibold text-slate-200">
+                                    {item.description || item.itemName}
+                                  </div>
+                                  {item.notes && (
+                                    <div className="text-[10px] text-slate-400">{item.notes}</div>
+                                  )}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-slate-300">
+                                  {item.quantity}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-slate-300">
+                                  {currency}{(item.unitPrice || 0).toLocaleString()}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-slate-400">
+                                  {currency}{(item.discountAmount || 0).toLocaleString()}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-slate-400">
+                                  {item.cgstSgstRate ? `${item.cgstSgstRate}%` : '—'}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-slate-300">
+                                  {currency}{(item.cgst || 0).toLocaleString()}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-slate-300">
+                                  {currency}{(item.sgst || 0).toLocaleString()}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono text-slate-300">
+                                  {currency}{(item.igst || 0).toLocaleString()}
+                                </td>
+                                <td className="py-1.5 px-2 text-right font-mono font-semibold text-emerald-300">
+                                  {currency}{(item.customerAmount ?? item.totalPrice ?? 0).toLocaleString()}
+                                </td>
+                                <td className="py-1.5 pl-2 text-right font-mono font-semibold text-amber-300">
+                                  {currency}{(item.totalPrice || 0).toLocaleString()}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                       <div className="pt-2 border-t border-slate-800/80 flex flex-wrap gap-4 text-[11px] text-slate-400">
                         <span>Parts: <strong className="text-slate-200">{currency}{(srv.partsCost || 0).toLocaleString()}</strong></span>

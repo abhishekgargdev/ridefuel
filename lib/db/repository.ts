@@ -1697,7 +1697,8 @@ export class Repository {
     const partsCost = items.reduce((acc, i) => acc + (Number(i.totalPrice) || 0), 0);
     const labourCost = Number(data.labourCost) || 0;
     const otherCost = Number(data.otherCost) || 0;
-    const totalCost = Number(data.totalCost) || (partsCost + labourCost + otherCost);
+    const totalCost =
+      data.totalCost !== undefined ? Number(data.totalCost) : partsCost + labourCost + otherCost;
 
     const srvNumber = data.serviceNumber || `SRV-${String(Date.now()).slice(-4)}`;
 
