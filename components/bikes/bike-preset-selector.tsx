@@ -88,6 +88,7 @@ export function BikePresetSelector({
           }}
           placeholder="Search bike name or brand (e.g. Classic 350, MT-15, Activa)..."
           aria-expanded={open}
+          aria-controls="bike-catalog-listbox"
           aria-autocomplete="list"
           role="combobox"
           className="flex h-10 w-full rounded-xl border border-slate-800 bg-slate-950/90 pl-9 pr-9 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 transition-colors"
@@ -116,6 +117,7 @@ export function BikePresetSelector({
 
       {open && (
         <div
+          id="bike-catalog-listbox"
           role="listbox"
           className="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-950 shadow-2xl divide-y divide-slate-800/70"
         >

@@ -1,4 +1,4 @@
-import rawBikeCatalog from '@/data/bikes.json';
+import rawBikeCatalog from '../data/bikes.json';
 
 export interface BikePreset {
   id: string;
